@@ -1,78 +1,164 @@
 ## DS3000 Battery Analyzer
 
-Early warning system for inverter overheating and power-delivery anomalies. We ingest inverter telemetry (temperatures, DC bus voltage/current, phase currents, and optional torque/speed) to train models that forecast thermal issues and recommend power-derating actions.
+The DS3000 Battery Analyzer is a machine learning project focused on understanding how inverter load, current draw, and thermal behavior interact in an electric racing context. It is designed to help teams detect overheating risk earlier, forecast how battery and power demand affect temperature, and support safer, more efficient power-delivery decisions.
+
+This repository combines data engineering, exploratory analysis, predictive modeling, and a lightweight control concept into one workflow. The result is a practical analytics pipeline that can support both race-team decision-making and broader research into battery efficiency, thermal stress, and electric powertrain behavior.
+
+### Western Formula Racing Connection
+
+This project is framed around the operating challenges faced in Formula SAE-style electric racing, with a specific connection to Western Formula Racing. In that environment, battery performance, inverter temperature, and power delivery are tightly linked:
+
+- aggressive current demand can improve performance but increase thermal stress
+- overheating can reduce reliability, consistency, and safe operating margins
+- smarter prediction can help teams decide when to push, when to derate, and how to preserve system health
+
+The goal is not just to classify whether the system is hot right now, but to anticipate when operating conditions are moving toward a risky thermal state. That makes the project relevant to race engineering, telemetry review, and future live warning systems for electric vehicle development at Western.
+
+### Research Collaboration Focus
+
+This project also supports a research-oriented collaboration around understanding battery efficiency and powertrain behavior under load. The broader research value comes from using telemetry to study:
+
+- how current draw correlates with inverter and hotspot temperature changes
+- how electrical load indicators can predict short-horizon thermal rise
+- how control recommendations can reduce overheating risk while maintaining useful performance
+- how data-driven models can inform more energy-aware and thermally aware operating strategies
+
+In that sense, the repository is both a course project and a foundation for continued collaborative work between student engineering, analytics, and research efforts interested in EV battery efficiency and thermal management.
+
+### What The Project Aims To Offer
+
+The repository is structured to offer an end-to-end workflow rather than a single model:
+
+- a reproducible telemetry ingestion and cleaning pipeline
+- 1 Hz merged datasets built from inverter temperatures, DC voltage/current, phase currents, and optional speed signals
+- exploratory analysis for sensor quality, label design, and operating-pattern review
+- baseline classification and regression models
+- advanced gradient-boosted models for overheat-risk prediction and short-horizon temperature forecasting
+- inference scripts that generate predictions from saved models
+- a control heuristic that converts predicted risk into advisory derating actions
+- QA scripts, plots, reports, and documentation for validation and handoff
+
+### Core Use Cases
+
+The current system is intended to support several practical use cases:
+
+1. **Early warning for overheating**
+   Identify seconds where inverter temperatures are approaching unsafe operating regions.
+2. **Temperature forecasting**
+   Predict future hotspot temperature change from current electrical behavior.
+3. **Operational decision support**
+   Recommend mild, moderate, or strong derates when model outputs indicate rising risk.
+4. **Telemetry-driven research**
+   Use model outputs and engineered features to better understand efficiency and thermal behavior.
+5. **Future live-data integration**
+   Provide a foundation for a real-time or near-real-time monitoring loop for race or test environments.
 
 ### Repository Layout
-- `src/`
-  - `data_loading.py` – CSV ingestion utilities (handles BOM, `sep=,`, unit stripping, canonical names).
-  - `aggregation.py` – Timestamp parsing + 1 Hz aggregation helpers.
-  - `scripts/data/`
-    - `merge_inverter_data.py` – Builds unified per-second dataset from June 3 logs.
-    - `qa_merged_data.py` – Quality checks (row counts, missing data, ranges).
-    - `validate_data_loading.py` – Confirms loader/aggregation on current `data/` contents.
-  - `scripts/training/`
-    - `train_logreg_baseline.py` – Fits and persists the logistic overheating baseline.
-    - `train_ridge_baseline.py` – Fits and persists the ridge delta-T baseline.
-    - `train_boosted_models.py` – Trains Gradient Boosting classifier/regressor and writes Milestone 4 summary.
-  - `scripts/inference/`
-    - `predict_overheat.py` – Loads the persisted logistic baseline and emits timestamped probabilities/labels.
-    - `predict_delta.py` – Runs inference for the ridge baseline.
-    - `predict_boosted.py` – Produces predictions for the advanced Gradient Boosting models.
-  - `labels.py` – Generates `overheat_label` and 30s delta targets.
-  - `notebooks/` – Analysis artifacts:
-    - `01_eda_template.ipynb` – Full exploratory analysis, sensor QA, rolling features, charting.
-    - `02_baseline_modeling.ipynb` – Logistic and ridge baselines with chronological splits and metrics.
-    - `03_advanced_modeling.ipynb` – Gradient Boosting training + control visuals (Milestone 4).
-  - `clean/` – Generated artifacts (`clean/inverter_merged_1hz.csv`, labeled variants).
-- `models/baseline/` – Persisted baseline artifacts (e.g., `logreg_overheat.joblib`).
-- `models/advanced/` – Gradient Boosting classifier/regressor artifacts.
-- `predictions/` – Inference outputs (`overheat_predictions.csv`, `delta_predictions.csv`, and `advanced/advanced_predictions.csv`).
-- `data/` – Raw CSV exports from the inverter logger.
-- `tests/` – `unittest` coverage for loader and aggregation utilities (`PYTHONPATH=. python -m unittest discover tests`).
-- `DESIGN.md` – Project requirements, milestones, collaboration plan.
-- `AGENTS.md` – Working agreements and scope reminders.
-- `pyproject.toml` – Editable install definition (use `PYTHONPATH=.` if pip install isn’t available).
 
-### Key Goals
-1. **Data Pipeline (Milestone 1)** – Standardize ingestion, produce clean 1 Hz dataset, automate QA (done; document assumptions next).
-2. **EDA + Target Definition (Milestone 2)** – Analyze thermal/electrical relationships, set overheating thresholds, label data.
-3. **Baseline Modeling (Milestone 3)** – Train logistic/linear baselines with reproducible scripts, persist artifacts, and expose inference tooling.
-4. **Advanced Modeling & Control (Milestone 4)** – Boosted trees/temporal models, interpretability, derive control heuristics.
-5. **Integration & Reporting (Milestone 5)** – Package CLI/inference workflow, validate end-to-end, deliver final report.
+- `src/data_loading.py` - CSV ingestion utilities with BOM handling, unit stripping, and canonical column naming
+- `src/aggregation.py` - timestamp parsing and 1 Hz aggregation helpers
+- `src/labels.py` - target generation for overheat classification and temperature-delta forecasting
+- `src/scripts/data/`
+  - `merge_inverter_data.py` - builds a unified per-second dataset from raw telemetry
+  - `qa_merged_data.py` - validates row counts, ranges, and missingness
+  - `validate_data_loading.py` - checks ingestion and aggregation against the current raw files
+- `src/scripts/training/`
+  - `train_logreg_baseline.py` - trains the logistic regression overheating baseline
+  - `train_ridge_baseline.py` - trains the ridge regression delta-temperature baseline
+  - `train_boosted_models.py` - trains advanced gradient-boosted classifier and regressor models
+- `src/scripts/inference/`
+  - `predict_overheat.py` - baseline classification inference
+  - `predict_delta.py` - baseline regression inference
+  - `predict_boosted.py` - advanced-model inference
+- `src/scripts/control/apply_control_heuristic.py` - converts predictions into suggested derating actions
+- `src/scripts/qa/`
+  - `check_advanced_metrics.py` - validates advanced-model metric thresholds
+  - `generate_advanced_plots.py` - exports advanced-model QA visualizations
+  - `validate_control_actions.py` - checks the behavior of control recommendations
+- `src/notebooks/`
+  - `01_eda_template.ipynb` - exploratory analysis and sensor review
+  - `02_baseline_modeling.ipynb` - baseline modeling workflow
+  - `03_advanced_modeling.ipynb` - advanced modeling and control analysis
+- `models/` - persisted baseline and advanced model artifacts
+- `predictions/` - generated inference outputs and control-action CSVs
+- `metrics/` - saved evaluation metrics for baseline and advanced models
+- `docs/` - reports, plots, and supporting project documentation
+- `tests/` - unit tests for the Python data pipeline
 
-Refer to `DESIGN.md` §5 for detailed tasks, owners, and acceptance criteria per milestone.
+### Modeling Scope
+
+The project currently supports two main prediction tasks:
+
+- **Classification**
+  Predict whether the system is entering an overheating-risk state.
+- **Regression**
+  Predict the future temperature rise over a short forecast horizon.
+
+Together, these outputs support a simple control layer that translates model predictions into advisory actions such as no derate, moderate derate, or strong derate.
+
+### Current Deliverables
+
+- cleaned and merged telemetry dataset generation
+- overheating labels and short-horizon temperature targets
+- logistic regression and ridge regression baselines
+- gradient-boosted classifier and regressor
+- saved model artifacts under `models/`
+- prediction outputs under `predictions/`
+- evaluation metrics under `metrics/`
+- control recommendations written to `predictions/advanced/control_actions.csv`
+- supporting reports in `docs/advanced_modeling_and_control.md`, `docs/final_report.md`, and related documentation
 
 ### Quick Start
-1. Activate the venv and set project root on `PYTHONPATH`:
-   ```bash
-   source venv/bin/activate
-   export PYTHONPATH=.
-   ```
-2. Rebuild the data + train baselines using the Makefile:
-   ```bash
-   make baseline
-   ```
-   (This runs data ingestion, labeling, and both baseline training scripts.)
-3. Execute tests:
-   ```bash
-   make test
-   ```
-4. Run inference with persisted artifacts (baseline + advanced):
-   ```bash
-   make infer
-   ```
-5. Validate advanced metrics + refresh plots:
-   ```bash
-   make advanced_qa
-   ```
-6. Clean model/prediction artifacts:
-   ```bash
-   make clean
-   ```
 
-### Current Status & Next Steps
-- ✅ Milestone 1: ingestion, aggregation, QA, initial scripts/tests.
-- ✅ Milestone 2: EDA notebook, labels, class-balance report, data dictionary.
-- ✅ Milestone 3 (baseline phase): logistic & ridge baselines documented in notebooks; both models have training CLIs and persisted artifacts (`models/baseline/logreg_overheat.joblib`, `models/baseline/ridge_deltaT.joblib`) plus inference tools.
-- ⚙️ Milestone 4 (advanced phase): Gradient Boosting models train via `make advanced`, metrics land under `metrics/gb_overheat_metrics.json` / `metrics/gbr_deltaT_metrics.json`, and `advanced_modeling_and_control.md` captures metrics, feature drivers, and control heuristics (with visuals in `src/notebooks/03_advanced_modeling.ipynb`). Automation now includes `make advanced_qa` for threshold checks, control validation, and exported plots in `docs/advanced_prob_vs_temp.png` and `docs/advanced_control_regions.png`, plus a control heuristic CLI (`make infer` emits `predictions/advanced/control_actions.csv`). Still pending: wiring metrics into dashboards/alerts.
-- 🔜 Milestone 5: packaging (command docs/README updates), final report, and deployment guidance once advanced heuristics are validated.
+1. Activate the existing virtual environment and expose the project on `PYTHONPATH`:
+
+```bash
+source venv/bin/activate
+export PYTHONPATH=.
+```
+
+2. Build the merged dataset and baseline models:
+
+```bash
+make baseline
+```
+
+3. Run tests:
+
+```bash
+make test
+```
+
+4. Train advanced models:
+
+```bash
+make advanced
+```
+
+5. Run advanced QA, control validation, and plot export:
+
+```bash
+make advanced_qa
+```
+
+6. Generate inference outputs and control recommendations:
+
+```bash
+make infer
+```
+
+### Why This Project Matters
+
+For Western Formula Racing, this project demonstrates how telemetry and machine learning can be used to move from reactive monitoring to predictive decision support. For collaborators interested in battery efficiency research, it provides a concrete framework for studying how electrical demand translates into heat, risk, and controllable operating tradeoffs.
+
+The project is therefore positioned as both:
+
+- a practical engineering tool for electric race-vehicle analysis
+- a research platform for deeper study of thermal efficiency, power management, and intelligent control
+
+### References In This Repo
+
+- [DESIGN.md](/Users/omarramadan/Desktop/Western_Stuff/2025-26/SE3000%20-%20Intro%20to%20Machine%20Learning/GroupProject/DS3000-Battery-Analyzer/DESIGN.md)
+- [docs/final_report.md](/Users/omarramadan/Desktop/Western_Stuff/2025-26/SE3000%20-%20Intro%20to%20Machine%20Learning/GroupProject/DS3000-Battery-Analyzer/docs/final_report.md)
+- [docs/advanced_modeling_and_control.md](/Users/omarramadan/Desktop/Western_Stuff/2025-26/SE3000%20-%20Intro%20to%20Machine%20Learning/GroupProject/DS3000-Battery-Analyzer/docs/advanced_modeling_and_control.md)
+- [docs/data_dictionary.md](/Users/omarramadan/Desktop/Western_Stuff/2025-26/SE3000%20-%20Intro%20to%20Machine%20Learning/GroupProject/DS3000-Battery-Analyzer/docs/data_dictionary.md)
